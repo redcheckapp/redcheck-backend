@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class TaskNotFoundException extends RuntimeException {
+public class TaskNotFoundException extends ResourceNotFoundException {
 
     public TaskNotFoundException(Long id) {
-        super("Task with id '" + id + "' not found");
+        super("Task", "Task with id '" + id + "' not found");
     }
 }

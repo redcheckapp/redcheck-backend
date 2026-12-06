@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class RecurringTaskNotOwnedException extends RuntimeException {
+public class RecurringTaskNotOwnedException extends ResourceNotFoundException {
 
     public RecurringTaskNotOwnedException() {
-        super("You don't have permission to modify this recurring task");
+        super("Recurring task", "You don't have permission to modify this recurring task");
     }
 }

@@ -6,6 +6,7 @@ import com.redcheck.backend.dto.request.RegisterRequestDTO;
 import com.redcheck.backend.dto.response.AuthResponseDTO;
 import com.redcheck.backend.entity.User;
 import com.redcheck.backend.exception.InvalidGoogleTokenException;
+import com.redcheck.backend.exception.UserAlreadyExistsException;
 import com.redcheck.backend.repository.UserRepository;
 import com.redcheck.backend.security.GoogleTokenVerifierService;
 import com.redcheck.backend.security.GoogleUserInfo;
@@ -28,12 +29,11 @@ public class AuthService {
     private final GoogleTokenVerifierService googleTokenVerifierService;
 
     public AuthResponseDTO register(RegisterRequestDTO requestDTO) {
-        // Check if the email or username already exists (error handling to be improved in future versions)
         if (userRepository.existsByEmail(requestDTO.email())) {
-            throw new RuntimeException("Email already registered");
+            throw new UserAlreadyExistsException("Email already registered");
         }
         if (userRepository.existsByUsername(requestDTO.username())) {
-            throw new RuntimeException("Username already registered");
+            throw new UserAlreadyExistsException("Username already registered");
         }
 
         // Create user with the encrypted password

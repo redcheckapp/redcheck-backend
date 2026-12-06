@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class NoteNotFoundException extends RuntimeException {
+public class NoteNotFoundException extends ResourceNotFoundException {
 
     public NoteNotFoundException(Long id) {
-        super("Note with id '" + id + "' not found");
+        super("Note", "Note with id '" + id + "' not found");
     }
 }

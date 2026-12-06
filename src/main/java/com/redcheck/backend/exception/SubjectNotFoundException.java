@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class SubjectNotFoundException extends RuntimeException {
+public class SubjectNotFoundException extends ResourceNotFoundException {
 
     public SubjectNotFoundException(Long id) {
-        super("Subject with id '" + id + "' not found");
+        super("Subject", "Subject with id '" + id + "' not found");
     }
 }
