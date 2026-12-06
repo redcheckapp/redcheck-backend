@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class NoteNotOwnedException extends RuntimeException {
+public class NoteNotOwnedException extends ResourceNotFoundException {
 
     public NoteNotOwnedException() {
-        super("You don't have permission to modify this note");
+        super("Note", "You don't have permission to modify this note");
     }
 }

@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class SubjectNotOwnedException extends RuntimeException {
+public class SubjectNotOwnedException extends ResourceNotFoundException {
 
     public SubjectNotOwnedException() {
-        super("You don't have permission to modify this subject");
+        super("Subject", "You don't have permission to modify this subject");
     }
 }

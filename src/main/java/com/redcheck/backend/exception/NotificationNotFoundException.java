@@ -1,8 +1,8 @@
 package com.redcheck.backend.exception;
 
-public class NotificationNotFoundException extends RuntimeException {
+public class NotificationNotFoundException extends ResourceNotFoundException {
 
     public NotificationNotFoundException(Long id) {
-        super("Notification with id '" + id + "' not found");
+        super("Notification", "Notification with id '" + id + "' not found");
     }
 }
