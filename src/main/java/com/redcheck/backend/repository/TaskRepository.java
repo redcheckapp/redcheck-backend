@@ -35,6 +35,11 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             @Param("endOfDay") LocalDateTime endOfDay
     );
 
+    // Day snapshots: every task of the user, deleted ones included (a task
+    // deleted after day D was still on D's list), with its subject loaded.
+    @Query("SELECT t FROM Task t JOIN FETCH t.subject s WHERE s.user.id = :userId ORDER BY t.id")
+    List<Task> findAllWithSubjectByUserId(@Param("userId") Long userId);
+
     Optional<Task> findTopByRecurringTaskAndDeletedFalseOrderByAssignedDateDesc(RecurringTask recurringTask);
 
     // Full chronological occurrence history for one routine — streaks and
