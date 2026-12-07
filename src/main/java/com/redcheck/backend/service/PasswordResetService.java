@@ -6,6 +6,7 @@ import com.redcheck.backend.exception.InvalidResetTokenException;
 import com.redcheck.backend.repository.PasswordResetTokenRepository;
 import com.redcheck.backend.repository.UserRepository;
 import com.redcheck.backend.util.DemoAccountUtils;
+import com.redcheck.backend.util.PasswordRules;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +21,6 @@ import java.util.UUID;
 public class PasswordResetService {
 
     private static final int TOKEN_EXPIRY_MINUTES = 30;
-    private static final int NEW_PASSWORD_MIN_LENGTH = 8;
 
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -65,7 +65,7 @@ public class PasswordResetService {
 
     @Transactional
     public void resetPassword(String token, String newPassword) {
-        if (newPassword == null || newPassword.length() < NEW_PASSWORD_MIN_LENGTH) {
+        if (newPassword == null || newPassword.length() < PasswordRules.MIN_LENGTH) {
             throw new IllegalArgumentException("New password must be at least 8 characters long");
         }
 

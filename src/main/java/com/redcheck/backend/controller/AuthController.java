@@ -9,6 +9,7 @@ import com.redcheck.backend.dto.response.AuthResponseDTO;
 import com.redcheck.backend.exception.InvalidResetTokenException;
 import com.redcheck.backend.service.AuthService;
 import com.redcheck.backend.service.PasswordResetService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +25,7 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequestDTO requestDTO) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequestDTO requestDTO) {
         return ResponseEntity.ok(authService.register(requestDTO));
     }
 

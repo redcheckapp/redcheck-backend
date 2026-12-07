@@ -8,6 +8,7 @@ import com.redcheck.backend.exception.InvalidCurrentPasswordException;
 import com.redcheck.backend.exception.NewPasswordSameAsCurrentException;
 import com.redcheck.backend.repository.UserRepository;
 import com.redcheck.backend.util.DemoAccountUtils;
+import com.redcheck.backend.util.PasswordRules;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,7 +40,7 @@ public class UserService {
             throw new DemoAccountRestrictedException();
         }
 
-        if (requestDTO.newPassword() == null || requestDTO.newPassword().length() < 8) {
+        if (requestDTO.newPassword() == null || requestDTO.newPassword().length() < PasswordRules.MIN_LENGTH) {
             throw new IllegalArgumentException("New password must be at least 8 characters long");
         }
 

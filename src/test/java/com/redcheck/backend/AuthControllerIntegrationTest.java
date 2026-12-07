@@ -8,6 +8,7 @@ import com.redcheck.backend.dto.request.RegisterRequestDTO;
 import com.redcheck.backend.dto.request.ResetPasswordRequestDTO;
 import com.redcheck.backend.dto.response.AuthResponseDTO;
 import com.redcheck.backend.exception.InvalidResetTokenException;
+import com.redcheck.backend.exception.UserAlreadyExistsException;
 import com.redcheck.backend.security.JwtService;
 import com.redcheck.backend.service.AuthService;
 import com.redcheck.backend.service.PasswordResetService;
@@ -19,12 +20,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
@@ -99,6 +106,84 @@ public class AuthControllerIntegrationTest {
                             .content(jsonRequest))
                     .andExpect(status().isOk())
                     .andExpect(MockMvcResultMatchers.jsonPath("$.token").value(MOCK_TOKEN));
+        }
+
+        // --- validation (specs/register-validation.md) ---
+
+        private ResultActions register(String username, String email, String password) throws Exception {
+            RegisterRequestDTO request = RegisterRequestDTO.builder()
+                    .username(username).email(email).password(password).build();
+            return mockMvc.perform(post("/auth/register")
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)));
+        }
+
+        private void expectFieldError(ResultActions result, String field) throws Exception {
+            result.andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Request validation failed"))
+                    .andExpect(jsonPath("$.fieldErrors[*].field", hasItem(field)));
+            verify(authService, never()).register(any());
+        }
+
+        @Test
+        @DisplayName("A password under 8 characters is refused")
+        void register_WithShortPassword_ShouldReturnBadRequest() throws Exception {
+            expectFieldError(register("newuser", "newuser@redcheck.com", "short"), "password");
+        }
+
+        @Test
+        @DisplayName("A password over 72 characters is refused")
+        void register_WithTooLongPassword_ShouldReturnBadRequest() throws Exception {
+            expectFieldError(register("newuser", "newuser@redcheck.com", "a".repeat(73)), "password");
+        }
+
+        @Test
+        @DisplayName("A blank username is refused")
+        void register_WithBlankUsername_ShouldReturnBadRequest() throws Exception {
+            expectFieldError(register("   ", "newuser@redcheck.com", "password123"), "username");
+        }
+
+        @Test
+        @DisplayName("A username with @ or a space is refused")
+        void register_WithInvalidUsernameCharacters_ShouldReturnBadRequest() throws Exception {
+            expectFieldError(register("new@user", "newuser@redcheck.com", "password123"), "username");
+            expectFieldError(register("new user", "newuser@redcheck.com", "password123"), "username");
+        }
+
+        @Test
+        @DisplayName("A username over 30 characters is refused")
+        void register_WithTooLongUsername_ShouldReturnBadRequest() throws Exception {
+            expectFieldError(register("a".repeat(31), "newuser@redcheck.com", "password123"), "username");
+        }
+
+        @Test
+        @DisplayName("An invalid email is refused")
+        void register_WithInvalidEmail_ShouldReturnBadRequest() throws Exception {
+            expectFieldError(register("newuser", "not-an-email", "password123"), "email");
+        }
+
+        @Test
+        @DisplayName("Several invalid fields give one entry per field")
+        void register_WithSeveralInvalidFields_ShouldListEachField() throws Exception {
+            register("a@", "not-an-email", "short")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors[*].field", hasItems("username", "email", "password")));
+        }
+
+        @Test
+        @DisplayName("Validation runs before the already-registered check")
+        void register_WithInvalidButTakenEmail_ShouldReturnBadRequestNotConflict() throws Exception {
+            when(authService.register(any(RegisterRequestDTO.class)))
+                    .thenThrow(new UserAlreadyExistsException("Email already registered"));
+            expectFieldError(register("newuser", "newuser@redcheck.com", "short"), "password");
+        }
+
+        @Test
+        @DisplayName("Usernames with dots, underscores and hyphens are accepted")
+        void register_WithAllowedPunctuation_ShouldReturnOk() throws Exception {
+            when(authService.register(any(RegisterRequestDTO.class))).thenReturn(authResponseDTO);
+            register("new.user_name-1", "newuser@redcheck.com", "password123").andExpect(status().isOk());
         }
     }
 
