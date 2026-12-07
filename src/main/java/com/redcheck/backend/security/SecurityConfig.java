@@ -6,7 +6,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -37,25 +40,49 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
+                        // JwtAuthenticationFilter skips /auth/**, so an MCP token is never
+                        // authenticated there; the rule says so anyway.
+                        .requestMatchers("/auth/**").access((authentication, context) ->
+                                new AuthorizationDecision(!isMcpToken(authentication.get())))
                         .requestMatchers(
-                                "/auth/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
-                        .requestMatchers("/users/**").authenticated()
+                        // MCP tokens (see McpTokenService): an agent can check and revoke
+                        // its own token, but can't mint more, touch the account or reach
+                        // the developer dashboard.
+                        .requestMatchers(HttpMethod.GET, "/mcp-tokens/current").hasAuthority(McpTokenAuthentication.AUTHORITY)
+                        .requestMatchers(HttpMethod.DELETE, "/mcp-tokens/current").hasAuthority(McpTokenAuthentication.AUTHORITY)
+                        .requestMatchers("/mcp-tokens/**", "/users/**").access((authentication, context) ->
+                                new AuthorizationDecision(isWebUser(authentication.get())))
                         // Developer dashboard: only emails listed in ADMIN_EMAILS.
                         .requestMatchers("/admin/**").access((authentication, context) ->
                                 new AuthorizationDecision(
-                                        authentication.get().getPrincipal() instanceof User user
+                                        isWebUser(authentication.get())
+                                                && authentication.get().getPrincipal() instanceof User user
                                                 && adminAccessService.isAdmin(user)))
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider)
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new McpDemoReadOnlyFilter(), JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static boolean isMcpToken(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> McpTokenAuthentication.AUTHORITY.equals(a.getAuthority()));
+    }
+
+    // Signed in through the web app (a JWT), not with an MCP token.
+    private static boolean isWebUser(Authentication authentication) {
+        return authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken)
+                && !isMcpToken(authentication);
     }
 
     @Bean

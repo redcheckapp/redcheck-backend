@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,6 +27,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final ApplicationEventPublisher eventPublisher;
+    // Through a provider so the @WebMvcTest slices, which load this filter but
+    // no services, start without one (see McpTokenAuthenticator).
+    private final ObjectProvider<McpTokenAuthenticator> mcpTokenAuthenticator;
 
     @Override
     protected void doFilterInternal(
@@ -47,6 +51,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         final String jwt = authHeader.substring(7);
+
+        if (jwt.startsWith(McpTokenAuthenticator.TOKEN_PREFIX)) {
+            authenticateMcpToken(jwt, request);
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         final String userEmail = jwtService.extractUsername(jwt);
 
         if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
@@ -68,5 +79,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         
         filterChain.doFilter(request, response);
+    }
+
+    // An invalid, revoked or expired MCP token leaves the request
+    // unauthenticated, the same as an invalid JWT.
+    private void authenticateMcpToken(String token, HttpServletRequest request) {
+        McpTokenAuthenticator authenticator = mcpTokenAuthenticator.getIfAvailable();
+        if (authenticator == null || SecurityContextHolder.getContext().getAuthentication() != null) {
+            return;
+        }
+        authenticator.authenticate(token).ifPresent(authentication -> {
+            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+            eventPublisher.publishEvent(new UserSeenEvent(authentication.getPrincipal()));
+        });
     }
 }
