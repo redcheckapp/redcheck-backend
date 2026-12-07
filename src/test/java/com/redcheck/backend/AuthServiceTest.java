@@ -141,6 +141,17 @@ public class AuthServiceTest {
             verify(jwtService, never()).generateToken(mockUser);
             verify(userRepository, never()).save(any(User.class));
         }
+
+        @Test
+        @DisplayName("A short password is refused even without @Valid")
+        void register_WithShortPassword_ShouldThrowWithoutTouchingTheDatabase() {
+            RegisterRequestDTO request = RegisterRequestDTO.builder()
+                    .username("testuser").email("test@redcheck.com").password("short").build();
+
+            assertThrows(IllegalArgumentException.class, () -> authService.register(request));
+
+            verifyNoInteractions(userRepository, passwordEncoder, jwtService);
+        }
     }
 
     @Nested

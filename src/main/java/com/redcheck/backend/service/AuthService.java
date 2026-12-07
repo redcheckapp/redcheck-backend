@@ -11,6 +11,7 @@ import com.redcheck.backend.repository.UserRepository;
 import com.redcheck.backend.security.GoogleTokenVerifierService;
 import com.redcheck.backend.security.GoogleUserInfo;
 import com.redcheck.backend.security.JwtService;
+import com.redcheck.backend.util.PasswordRules;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -29,6 +30,11 @@ public class AuthService {
     private final GoogleTokenVerifierService googleTokenVerifierService;
 
     public AuthResponseDTO register(RegisterRequestDTO requestDTO) {
+        // Repeats the DTO's @Valid check so a caller that skips validation
+        // still can't store a short password (IllegalArgumentException -> 400).
+        if (!PasswordRules.hasValidLength(requestDTO.password())) {
+            throw new IllegalArgumentException("Password must be 8 to 72 characters long");
+        }
         if (userRepository.existsByEmail(requestDTO.email())) {
             throw new UserAlreadyExistsException("Email already registered");
         }
