@@ -2,6 +2,7 @@ package com.redcheck.backend;
 
 import com.redcheck.backend.dto.request.ChangePasswordRequestDTO;
 import com.redcheck.backend.dto.request.UpdateAliasRequestDTO;
+import com.redcheck.backend.dto.request.UpdateUiPreferencesRequestDTO;
 import com.redcheck.backend.entity.User;
 import com.redcheck.backend.exception.DemoAccountRestrictedException;
 import com.redcheck.backend.exception.InvalidCurrentPasswordException;
@@ -250,6 +251,76 @@ public class UserServiceTest {
             // WHEN & THEN
             assertThrows(DemoAccountRestrictedException.class, () -> {
                 userService.updateAlias("demo-en@redcheck.com", requestDTO);
+            });
+
+            verify(userRepository, never()).findByEmail(any());
+            verify(userRepository, never()).save(any(User.class));
+        }
+    }
+
+    @Nested
+    @DisplayName("Method: updateUiPreferences")
+    class UpdateUiPreferencesTests {
+
+        @Test
+        @DisplayName("When both values are given should save both")
+        void updateUiPreferences_WithBothValues_ShouldSaveBoth() {
+            // GIVEN
+            UpdateUiPreferencesRequestDTO requestDTO =
+                    new UpdateUiPreferencesRequestDTO(User.UiStyle.NEW, User.UiLayout.CLASSIC);
+            when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
+
+            // WHEN
+            userService.updateUiPreferences(userEmail, requestDTO);
+
+            // THEN
+            assertEquals(User.UiStyle.NEW, mockUser.getUiStyle());
+            assertEquals(User.UiLayout.CLASSIC, mockUser.getUiLayout());
+            verify(userRepository, times(1)).save(mockUser);
+        }
+
+        @Test
+        @DisplayName("When only the style is given should keep the layout")
+        void updateUiPreferences_WithOnlyStyle_ShouldKeepLayout() {
+            // GIVEN
+            mockUser.setUiStyle(User.UiStyle.NEW);
+            mockUser.setUiLayout(User.UiLayout.CLASSIC);
+            when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
+
+            // WHEN
+            userService.updateUiPreferences(userEmail,
+                    new UpdateUiPreferencesRequestDTO(User.UiStyle.LEGACY, null));
+
+            // THEN
+            assertEquals(User.UiStyle.LEGACY, mockUser.getUiStyle());
+            assertEquals(User.UiLayout.CLASSIC, mockUser.getUiLayout());
+        }
+
+        @Test
+        @DisplayName("When only the layout is given should keep the style, even if never chosen")
+        void updateUiPreferences_WithOnlyLayout_ShouldKeepStyle() {
+            // GIVEN
+            when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
+
+            // WHEN
+            userService.updateUiPreferences(userEmail,
+                    new UpdateUiPreferencesRequestDTO(null, User.UiLayout.NOTEBOOK));
+
+            // THEN
+            assertEquals(null, mockUser.getUiStyle());
+            assertEquals(User.UiLayout.NOTEBOOK, mockUser.getUiLayout());
+        }
+
+        @Test
+        @DisplayName("When the account is a demo account should throw DemoAccountRestrictedException")
+        void updateUiPreferences_WhenDemoAccount_ShouldThrowException() {
+            // GIVEN
+            UpdateUiPreferencesRequestDTO requestDTO =
+                    new UpdateUiPreferencesRequestDTO(User.UiStyle.NEW, null);
+
+            // WHEN & THEN
+            assertThrows(DemoAccountRestrictedException.class, () -> {
+                userService.updateUiPreferences("demo-es@redcheck.com", requestDTO);
             });
 
             verify(userRepository, never()).findByEmail(any());

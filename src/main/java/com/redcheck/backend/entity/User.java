@@ -20,6 +20,14 @@ import java.util.List;
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class User implements UserDetails {
 
+    public enum UiStyle {
+        NEW, LEGACY
+    }
+
+    public enum UiLayout {
+        NOTEBOOK, CLASSIC
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -52,6 +60,18 @@ public class User implements UserDetails {
     // dashboard's active-user counts only.
     @Column(name = "last_seen_at")
     private LocalDateTime lastSeenAt;
+
+    // The web app's look and layout. Null = never chose; the frontend decides
+    // what that shows, so no default is filled in here. VARCHAR because
+    // Hibernate would otherwise make a native MySQL ENUM, which
+    // ddl-auto=update can't extend with a new value.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ui_style", columnDefinition = "VARCHAR(20)")
+    private UiStyle uiStyle;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ui_layout", columnDefinition = "VARCHAR(20)")
+    private UiLayout uiLayout;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Subject> subjects = new ArrayList<>();
