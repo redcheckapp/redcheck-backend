@@ -1,5 +1,6 @@
 package com.redcheck.backend.dto.response;
 
+import com.redcheck.backend.entity.User;
 import lombok.Builder;
 
 @Builder
@@ -10,5 +11,8 @@ public record UserResponseDTO(
         boolean hasPassword,
         // Whether to show the developer dashboard entry point. Cosmetic only —
         // /admin/** is enforced server-side regardless (see SecurityConfig).
-        boolean isAdmin
+        boolean isAdmin,
+        // Null = never chose.
+        User.UiStyle uiStyle,
+        User.UiLayout uiLayout
 ) {}

@@ -3,6 +3,7 @@ package com.redcheck.backend;
 import com.redcheck.backend.controller.UserController;
 import com.redcheck.backend.dto.request.ChangePasswordRequestDTO;
 import com.redcheck.backend.dto.request.UpdateAliasRequestDTO;
+import com.redcheck.backend.dto.request.UpdateUiPreferencesRequestDTO;
 import com.redcheck.backend.entity.User;
 import com.redcheck.backend.exception.DemoAccountRestrictedException;
 import com.redcheck.backend.exception.InvalidCurrentPasswordException;
@@ -26,10 +27,13 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.Collections;
 
+import static org.hamcrest.Matchers.hasEntry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -111,6 +115,85 @@ public class UserControllerIntegrationTest {
 
                     .andExpect(status().isOk())
                     .andExpect(MockMvcResultMatchers.jsonPath("$.isAdmin").value(true));
+        }
+
+        @Test
+        @DisplayName("Without a chosen interface should return both fields as null")
+        void getProfile_WithoutUiPreferences_ShouldReturnNulls() throws Exception {
+            mockMvc.perform(get("/users/profile")
+                            .with(authentication(mockAuthToken)))
+
+                    .andExpect(status().isOk())
+                    // hasEntry, because jsonPath can't tell a null from a missing field
+                    .andExpect(MockMvcResultMatchers.jsonPath("$", hasEntry("uiStyle", null)))
+                    .andExpect(MockMvcResultMatchers.jsonPath("$", hasEntry("uiLayout", null)));
+        }
+
+        @Test
+        @DisplayName("With a chosen interface should return it")
+        void getProfile_WithUiPreferences_ShouldReturnThem() throws Exception {
+            // GIVEN:
+            mockUser.setUiStyle(User.UiStyle.NEW);
+            mockUser.setUiLayout(User.UiLayout.NOTEBOOK);
+
+            // WHEN & THEN:
+            mockMvc.perform(get("/users/profile")
+                            .with(authentication(mockAuthToken)))
+
+                    .andExpect(status().isOk())
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.uiStyle").value("NEW"))
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.uiLayout").value("NOTEBOOK"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Endpoint: PATCH /users/me/ui-preferences")
+    class UpdateUiPreferencesTests {
+
+        @Test
+        @DisplayName("With only one field should pass the other as null and return no content")
+        void updateUiPreferences_WithOneField_ShouldReturnNoContent() throws Exception {
+            mockMvc.perform(patch("/users/me/ui-preferences")
+                            .with(csrf())
+                            .with(authentication(mockAuthToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"uiStyle\": \"LEGACY\"}"))
+                    .andExpect(status().isNoContent());
+
+            verify(userService).updateUiPreferences("user@redcheck.com",
+                    new UpdateUiPreferencesRequestDTO(User.UiStyle.LEGACY, null));
+        }
+
+        @Test
+        @DisplayName("With an unknown value should return bad request and store nothing")
+        void updateUiPreferences_WithUnknownValue_ShouldReturnBadRequest() throws Exception {
+            mockMvc.perform(patch("/users/me/ui-preferences")
+                            .with(csrf())
+                            .with(authentication(mockAuthToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"uiStyle\": \"RETRO\", \"uiLayout\": \"CLASSIC\"}"))
+                    .andExpect(status().isBadRequest())
+                    // The body proves the controller answered and not Spring's
+                    // default, which in production turns into a 403.
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.detail").value("Request body is not valid"));
+
+            verify(userService, never()).updateUiPreferences(any(), any());
+        }
+
+        @Test
+        @DisplayName("For the demo account should return forbidden")
+        void updateUiPreferences_ForDemoAccount_ShouldReturnForbidden() throws Exception {
+            // GIVEN
+            doThrow(new DemoAccountRestrictedException())
+                    .when(userService).updateUiPreferences(anyString(), any(UpdateUiPreferencesRequestDTO.class));
+
+            // WHEN & THEN
+            mockMvc.perform(patch("/users/me/ui-preferences")
+                            .with(csrf())
+                            .with(authentication(mockAuthToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"uiStyle\": \"NEW\"}"))
+                    .andExpect(status().isForbidden());
         }
     }
 

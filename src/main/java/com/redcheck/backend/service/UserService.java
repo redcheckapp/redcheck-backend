@@ -2,6 +2,7 @@ package com.redcheck.backend.service;
 
 import com.redcheck.backend.dto.request.ChangePasswordRequestDTO;
 import com.redcheck.backend.dto.request.UpdateAliasRequestDTO;
+import com.redcheck.backend.dto.request.UpdateUiPreferencesRequestDTO;
 import com.redcheck.backend.entity.User;
 import com.redcheck.backend.exception.DemoAccountRestrictedException;
 import com.redcheck.backend.exception.InvalidCurrentPasswordException;
@@ -89,6 +90,26 @@ public class UserService {
         // User#getDisplayAlias) rather than being rejected as invalid — this
         // is how a user "un-sets" a custom alias without deleting anything.
         user.setAlias((alias == null || alias.isBlank()) ? null : alias);
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public void updateUiPreferences(String email, UpdateUiPreferencesRequestDTO requestDTO) {
+        // Shared accounts, as above; one visitor must not change the
+        // interface for the rest.
+        if (DemoAccountUtils.isDemoAccount(email)) {
+            throw new DemoAccountRestrictedException();
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (requestDTO.uiStyle() != null) {
+            user.setUiStyle(requestDTO.uiStyle());
+        }
+        if (requestDTO.uiLayout() != null) {
+            user.setUiLayout(requestDTO.uiLayout());
+        }
         userRepository.save(user);
     }
 }

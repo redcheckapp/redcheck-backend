@@ -2,6 +2,7 @@ package com.redcheck.backend.controller;
 
 import com.redcheck.backend.dto.request.ChangePasswordRequestDTO;
 import com.redcheck.backend.dto.request.UpdateAliasRequestDTO;
+import com.redcheck.backend.dto.request.UpdateUiPreferencesRequestDTO;
 import com.redcheck.backend.dto.response.UserResponseDTO;
 import com.redcheck.backend.entity.User;
 import com.redcheck.backend.exception.DemoAccountRestrictedException;
@@ -11,7 +12,9 @@ import com.redcheck.backend.service.AdminAccessService;
 import com.redcheck.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,6 +37,8 @@ public class UserController {
                 .email(currentUser.getEmail())
                 .hasPassword(currentUser.getPassword() != null)
                 .isAdmin(adminAccessService.isAdmin(currentUser))
+                .uiStyle(currentUser.getUiStyle())
+                .uiLayout(currentUser.getUiLayout())
                 .build();
         return ResponseEntity.ok(responseDTO);
     }
@@ -110,5 +115,21 @@ public class UserController {
         }
 
         return ResponseEntity.noContent().build();
+    }
+
+    // The frontend never calls this for a demo account, so the 403 is left to
+    // GlobalExceptionHandler and has no localized message.
+    @PatchMapping("/me/ui-preferences")
+    public ResponseEntity<Void> updateUiPreferences(@AuthenticationPrincipal User currentUser,
+                                                    @RequestBody UpdateUiPreferencesRequestDTO requestDTO) {
+        userService.updateUiPreferences(currentUser.getEmail(), requestDTO);
+        return ResponseEntity.noContent().build();
+    }
+
+    // An unknown enum value or broken JSON. Without this, Spring's own 400 is
+    // sent through /error, which needs a session, and arrives as a 403.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Request body is not valid");
     }
 }
